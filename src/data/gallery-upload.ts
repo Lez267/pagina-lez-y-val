@@ -1,9 +1,11 @@
 import { collection, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import type { MediaItem } from './types';
 import { requireConnectedGallery } from './firebase';
-import { validateGalleryFiles, validateGalleryMetadata, type GalleryPublication } from '../lib/gallery';
+import { validGalleryDate, validateGalleryFiles, validateGalleryMetadata, type GalleryPublication } from '../lib/gallery';
 import { encodePublicationMedia, samePublicationValue } from '../lib/publication';
+import { ensureImageMemoryMetadata, type EmbeddableMemoryMetadata } from '../lib/photo-metadata-write';
 
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 type SignedUpload = { uploadUrl: string; resourceType: 'image' | 'video'; cloudName: string; apiKey: string; params: Record<string, string>; signature: string };
 const uploadedFiles = new WeakMap<File, { uid: string; media: MediaItem }>();
 const publicationIds = new WeakMap<File, { uid: string; id: string }>();
@@ -12,16 +14,35 @@ const timeoutSignal = (milliseconds: number) => AbortSignal.timeout(milliseconds
 function assertSameUser(uid: string) {
   if (requireConnectedGallery().user.uid !== uid) throw new Error('La sesión cambió. Abre tu galería de nuevo antes de publicar.');
 }
-async function uploadFile(file: File, uid: string): Promise<MediaItem> {
+
+async function prepareFileWithMetadata(file: File, meta: EmbeddableMemoryMetadata): Promise<File> {
+  if (!meta.date || !validGalleryDate(meta.date)) return file;
+  if (!/^image\/(jpeg|webp|png)$/.test(file.type)) return file;
+  try {
+    const original = new Uint8Array(await file.arrayBuffer());
+    const { bytes, modified } = ensureImageMemoryMetadata(original, meta);
+    if (!modified || bytes.byteLength > MAX_IMAGE_BYTES) return file;
+    const timestamp = Date.parse(`${meta.date}T18:00:00.000Z`);
+    return new File([bytes], file.name, {
+      type: file.type,
+      lastModified: Number.isFinite(timestamp) ? timestamp : file.lastModified,
+    });
+  } catch {
+    return file;
+  }
+}
+
+async function uploadFile(file: File, uid: string, meta: EmbeddableMemoryMetadata): Promise<MediaItem> {
   assertSameUser(uid);
   const previous = uploadedFiles.get(file);
   if (previous?.uid === uid) return previous.media;
   const kind = file.type.startsWith('video/') ? 'video' : 'image';
+  const fileToUpload = kind === 'image' ? await prepareFileWithMetadata(file, meta) : file;
   const token = await requireConnectedGallery().user.getIdToken();
   const signedResponse = await fetch('/api/uploads/sign', {
     method: 'POST', credentials: 'same-origin', signal: timeoutSignal(30000),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ kind, bytes: file.size }),
+    body: JSON.stringify({ kind, bytes: fileToUpload.size }),
   });
   if (!signedResponse.ok) throw new Error('No se pudo autorizar la subida. Revisa tu sesión e inténtalo de nuevo.');
   const signed = await signedResponse.json() as SignedUpload;
@@ -29,7 +50,7 @@ async function uploadFile(file: File, uid: string): Promise<MediaItem> {
   assertSameUser(uid);
   const form = new FormData();
   for (const [key, value] of Object.entries(signed.params)) form.append(key, value);
-  form.append('api_key', signed.apiKey); form.append('signature', signed.signature); form.append('file', file);
+  form.append('api_key', signed.apiKey); form.append('signature', signed.signature); form.append('file', fileToUpload);
   const response = await fetch(signed.uploadUrl, { method: 'POST', body: form, credentials: 'omit', redirect: 'error', signal: timeoutSignal(300000) });
   if (!response.ok) throw new Error('Cloudinary no pudo guardar este archivo. Los archivos anteriores se conservan para reintentar.');
   const result = await response.json() as Record<string, unknown>;
@@ -50,8 +71,14 @@ export async function publishGalleryMemory(draft: GalleryPublication, onProgress
   const first = draft.files[0];
   let pending = publicationIds.get(first);
   if (!pending || pending.uid !== uid) { pending = { uid, id: doc(collection(db, 'memories')).id }; publicationIds.set(first, pending); }
+  const embedMeta: EmbeddableMemoryMetadata = {
+    date: draft.date,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    location: draft.location.trim(),
+  };
   const uploaded: MediaItem[] = [];
-  for (const file of draft.files) { uploaded.push(await uploadFile(file, uid)); onProgress?.(uploaded.length, draft.files.length); }
+  for (const file of draft.files) { uploaded.push(await uploadFile(file, uid, embedMeta)); onProgress?.(uploaded.length, draft.files.length); }
   const encodedMedia = encodePublicationMedia(pending.id, uploaded, draft.coverIndex);
   assertSameUser(uid);
   const details = {
