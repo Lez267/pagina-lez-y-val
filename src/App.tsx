@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, CalendarHeart, Check, ChevronRight, Film, Flower2, Heart, House, Image as ImageIcon, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, Music2, Puzzle, ShieldCheck, Sparkles, Sprout, Upload, X } from 'lucide-react';
 import type { GallerySession, Memory, Page } from './data/types';
 import { RELATIONSHIP_START } from './data/demo';
@@ -10,12 +10,13 @@ import { importIdentity } from './lib/import-identity';
 import { Botanical, FlowerMark } from './components/Botanical';
 import { Dialog } from './components/Dialog';
 import { MemoryCard, MemoryDialog, TimelinePage } from './components/MemoryViews';
-import { GalleryPage } from './components/GalleryPage';
-import LettersPage from './components/LettersPage';
-import MusicPage from './components/MusicPage';
-import MoviesPage from './components/MoviesPage';
-import PlansPage from './components/PlansPage';
-import GamesPage from './components/GamesPage';
+import { MobileDrawer } from './components/MobileDrawer';
+const GalleryPage = lazy(() => import('./components/GalleryPage').then(module => ({ default: module.GalleryPage })));
+const LettersPage = lazy(() => import('./components/LettersPage'));
+const MusicPage = lazy(() => import('./components/MusicPage'));
+const MoviesPage = lazy(() => import('./components/MoviesPage'));
+const PlansPage = lazy(() => import('./components/PlansPage'));
+const GamesPage = lazy(() => import('./components/GamesPage'));
 import HeroPhotoScrapbook from './components/HeroPhotoScrapbook';
 import LoginPage from './components/LoginPage';
 import './components/studio.css';
@@ -481,7 +482,7 @@ export default function App() {
 
       {/* Mobile Drawer */}
       {menu && (
-        <div className="mobile-drawer-backdrop" onClick={() => setMenu(false)}>
+        <MobileDrawer onClose={() => setMenu(false)}>
           <div className="mobile-drawer" onClick={e => e.stopPropagation()}>
             <div className="drawer-header">
               <span className="drawer-brand">Ale & Valeria ❤</span>
@@ -510,11 +511,12 @@ export default function App() {
               </button>
             </div>
           </div>
-        </div>
+        </MobileDrawer>
       )}
 
       {/* Main Content Area */}
       <div className="app-body">
+        <Suspense fallback={<main className="main-content" aria-busy="true"><p role="status">Abriendo este rincón…</p></main>}>
         <main id="main-content" tabIndex={-1} className={`main-content page-${page}`} key={namespace}>
           {page === 'home' && <HomePage memories={memories} navigate={navigate} example={example}/>}
           {page === 'memories' && <GalleryPage memories={memories} namespace={namespace} connected={!!session && !imported} session={session}/>}
@@ -526,6 +528,7 @@ export default function App() {
           {page === 'plans' && <PlansPage namespace={namespace}/>}
           {page === 'gifts' && <GiftsPage/>}
         </main>
+        </Suspense>
 
         <footer className="site-footer">
           <span>hecho con todo el amor</span>

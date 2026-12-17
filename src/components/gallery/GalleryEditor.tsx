@@ -68,8 +68,8 @@ export function GalleryEditDialog({ memory, albums, onSave, onClose }: { memory:
     const problems = validateGalleryMetadata(metadata);
     if (problems.length) { showErrors(problems); return; }
     setErrors([]); setPending(true);
-    try { await onSave(memory.id, { ...metadata, coverMediaId: coverId, media: galleryWithCoverFirst(memory.media, coverId) }); onClose(); }
-    catch { showErrors(['No pudimos guardar los cambios. Tus detalles siguen en este formulario para volver a intentarlo.']); }
+    try { await onSave(memory.id, { ...metadata, coverMediaId: coverId, media: galleryWithCoverFirst(memory.media, coverId), expected: memory }); onClose(); }
+    catch (error) { showErrors([error instanceof Error && error.name === 'GalleryEditConflictError' ? error.message : 'No pudimos guardar los cambios. Tus detalles siguen en este formulario para volver a intentarlo.']); }
     finally { setPending(false); }
   }
   return <Dialog title="Cuidar los detalles de este recuerdo" onClose={pending ? () => undefined : onClose} wide><form className="galleryx-form" onSubmit={save}>

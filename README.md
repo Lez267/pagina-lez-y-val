@@ -14,6 +14,14 @@ Cartas, canciones, planes, películas y reservas conservan su contenido al archi
 
 Los borradores del navegador no se comparten automáticamente. Cine separa sus fuentes locales y remotas; un snapshot vacío no borra sus pendientes. Importar crea un respaldo del archivo original antes de mezclar. Los conflictos reciben otro identificador. Los ajustes antiguos que sólo existían en un navegador se conservan allí y se comparten al editar/confirmar desde ese dispositivo.
 
+## Acceso a fotos y videos
+
+La aplicación y sus datos de Firestore requieren una cuenta Google autorizada. Las fotos y videos se sirven directamente desde Cloudinary con URLs difíciles de adivinar; quien obtenga una URL puede abrir ese archivo sin iniciar sesión. Este modelo fue elegido expresamente para mantener la galería sencilla y rápida. Las firmas de subida siguen generándose en el servidor y las cuentas no autorizadas no pueden publicar.
+
+Los Firebase `galeria-lezz-y-val` y `lezz-val-universo` son independientes. Comparten los enlaces de los 189 originales de Cloudinary, que se conservan intactos. Las nuevas subidas se guardan aparte en `nuestro-universo/`, con identificadores únicos y sin sobrescribir archivos.
+
+Esta revisión mantiene la entrega directa `upload`: no añade proxy de medios, cookies adicionales ni renovación de sesiones de fotos. Los originales no pasan por una función de Vercel para mostrarse. El código y las reglas de medios mantienen el formato previo; no hay una migración de privacidad que desplegar por esta simplificación.
+
 ## Acceso y funciones
 
 - Entrada con Google; sólo las tres identidades autorizadas y verificadas pueden leer o escribir. Una sesión JSON local no abre la aplicación. La sesión Firebase se restaura tras verificar token y lectura del servidor.

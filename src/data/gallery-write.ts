@@ -2,6 +2,7 @@ import { arrayRemove, arrayUnion, doc, runTransaction, serverTimestamp } from 'f
 import { requireConnectedGallery } from './firebase';
 import { normalizeMemory } from './normalizer';
 import { validGalleryDate, type GalleryEdit } from '../lib/gallery';
+import { samePublicationValue } from '../lib/publication';
 
 const TARGET_PROJECT = 'lezz-val-universo';
 // The public legacy app uses these email hashes. No Auth backup data is bundled.
@@ -71,6 +72,14 @@ type MetadataPatch = {
 export function buildGalleryMetadataPatch(id: string, original: unknown, changes: GalleryEdit): MetadataPatch {
   validId(id);
   const current = normalizeMemory(id, original, 'firebase');
+  if (changes.expected) {
+    const fields = ['id', 'title', 'description', 'date', 'location', 'tags', 'album', 'author', 'coverMediaId', 'reminder', 'media'] as const;
+    if (fields.some(key => !samePublicationValue(current[key], changes.expected?.[key]))) {
+      const error = new Error('Este recuerdo cambió en otro dispositivo. Conservamos tu formulario; copia tus cambios y vuelve a abrir la versión actual antes de guardar.');
+      error.name = 'GalleryEditConflictError';
+      throw error;
+    }
+  }
   const textFields = [['title', 160], ['description', 12000], ['date', 10], ['location', 200], ['album', 100]] as const;
   for (const [key, limit] of textFields) {
     if (typeof changes[key] !== 'string' || changes[key].length > limit) throw new Error('Revisa el formato y la longitud de los detalles del recuerdo.');
@@ -116,6 +125,7 @@ export function buildGalleryMetadataPatch(id: string, original: unknown, changes
 
 export async function updateGalleryMetadata(id: string, changes: GalleryEdit): Promise<void> {
   validId(id);
+  if (!changes.expected) throw new Error('Vuelve a abrir el recuerdo antes de editar sus detalles.');
   const { db, assertCurrent } = context();
   await runTransaction(db, async transaction => {
     assertCurrent();

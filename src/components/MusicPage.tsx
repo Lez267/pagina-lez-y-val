@@ -1,3 +1,4 @@
+import { lookupArtwork } from '../data/catalog-artwork';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Clipboard, Disc3, Download, ExternalLink, Headphones, Heart, Music2, Pause, Play, Plus, Pencil, Search, ShieldCheck, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 import { downloadJson, useLocalState } from '../lib/storage';
@@ -195,37 +196,22 @@ function MusicContent({ namespace, session }: { namespace: string; session?: Gal
     };
   }, [selectedSong?.previewUrl]);
 
-  // Auto-cargar carátula y preview para canciones que no las tengan en metaStore (ej. enlaces directos o sincronizados)
+  const artworkQueries = JSON.stringify(activeDedications
+    .filter(item => !item.artworkUrl && !metaStore[item.id]?.artworkUrl)
+    .map(({ id, title, artist }) => ({ id, title, artist })));
   useEffect(() => {
-    activeDedications.forEach(async (dedication) => {
-      if (dedication.artworkUrl || metaStore[dedication.id]?.artworkUrl) return;
-      try {
-        const query = `${dedication.title} ${dedication.artist}`.trim();
-        if (!query) return;
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`);
-        if (!res.ok) return;
-        const data = (await res.json()) as { results?: any[] };
-        const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-        const best = data?.results?.find((item: any) => typeof item.trackName === 'string' && typeof item.artistName === 'string' && normalize(item.trackName) === normalize(dedication.title) && normalize(item.artistName) === normalize(dedication.artist));
-        if (best && typeof best.artworkUrl100 === 'string') {
-          const artworkUrl = best.artworkUrl100.replace('100x100bb', '200x200bb');
-          setMetaStore(prev => {
-            if (prev[dedication.id]?.artworkUrl) return prev;
-            return {
-              ...prev,
-              [dedication.id]: {
-                ...prev[dedication.id],
-                artworkUrl,
-                previewUrl: best.previewUrl || prev[dedication.id]?.previewUrl,
-              },
-            };
-          });
-        }
-      } catch {
-        // Silencioso si no hay red
-      }
-    });
-  }, [activeDedications, metaStore, setMetaStore]);
+    let active = true;
+    const targets = JSON.parse(artworkQueries) as { id: string; title: string; artist: string }[];
+    for (const item of targets) {
+      void lookupArtwork(item.title, item.artist).then(result => {
+        if (!active || !result) return;
+        setMetaStore(previous => previous[item.id]?.artworkUrl ? previous : {
+          ...previous, [item.id]: { ...previous[item.id], ...result },
+        });
+      });
+    }
+    return () => { active = false; };
+  }, [artworkQueries, setMetaStore]);
 
   // Volumen normal al 100% por defecto para que en la laptop se escuche claro y con volumen completo
   const [previewVolume, setPreviewVolume] = useState<number>(1.0);

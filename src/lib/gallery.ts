@@ -7,7 +7,7 @@ export type GalleryReminder = { enabled: boolean; date: string; label: string; r
 export type GalleryMemory = Omit<Memory, 'createdAt' | 'coverMediaId' | 'reminder'> & { createdAt?: GalleryTimestamp; coverMediaId?: string; reminder?: GalleryReminder };
 export type GalleryMetadata = Pick<Memory, 'title' | 'description' | 'date' | 'location' | 'tags' | 'album' | 'author'> & { reminder?: GalleryReminder };
 /** Existing files are reordered, never removed or modified by the editor. */
-export type GalleryEdit = GalleryMetadata & { coverMediaId?: string; media: MediaItem[] };
+export type GalleryEdit = GalleryMetadata & { coverMediaId?: string; media: MediaItem[]; expected?: GalleryMemory };
 /** Browser files are passed only to the injected service, never uploaded here. */
 export type GalleryPublication = GalleryMetadata & { files: File[]; coverIndex: number };
 export type GalleryCallbacks = {

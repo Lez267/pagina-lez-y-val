@@ -1,6 +1,18 @@
 # Estado de las correcciones
 
-Actualizado el **19 de octubre de 2026**. Este documento describe el código local preparado; no afirma que esta revisión ya esté publicada.
+Actualizado el **17 de diciembre de 2026**. Este documento describe el código local preparado; no afirma que esta revisión ya esté publicada.
+
+## Revisión local del 17 de diciembre
+
+- Modelo elegido por el usuario: Google para entrar y autorizar publicaciones; fotos y videos directamente desde Cloudinary. Quien tenga una URL puede ver el archivo.
+- Se retiró la implementación provisional de medios `authenticated`, proxy, cookies y renovación de sesión adicional. No se desplegó ni se subieron archivos con esa implementación.
+- Los 189 originales y sus URLs compartidas permanecen intactos. Las bases Firebase de ambas webs siguen separadas.
+- Formularios desactualizados de galería rechazados antes de sobrescribir detalles; los cambios de favoritos no bloquean una edición válida.
+- Búsquedas de carátulas deduplicadas; resultados y búsquedas sin coincidencias conservados temporalmente.
+- Módulos grandes cargados bajo demanda y menú móvil modal con foco, Escape y retorno al botón de apertura.
+- 110 pruebas de lógica, conservación y seguridad aprobadas. La compilación de producción y TypeScript también están aprobados.
+
+Las cifras y notas de octubre que siguen son históricas. Esta revisión sigue sin publicar. No se hicieron escrituras ni subidas a producción durante la verificación. Las reglas de medios coinciden con la base anterior a este trabajo; esta simplificación no añade una migración de reglas.
 
 ## Publicación
 
