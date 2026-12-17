@@ -447,6 +447,6 @@ export function GalleryWorkspace({
     <p className="galleryx-notice" role="status">{notice}</p>
     {viewerId && <GalleryViewer memories={viewerMemories} memoryId={viewerId} onNavigate={setViewerId} onClose={() => setViewerId(null)} onEdit={onEdit ? editMemory : undefined} />}
     {editing && onEdit && <GalleryEditDialog key={editing.id} memory={editing} albums={albums.map(item => item.name)} onSave={async (id, changes) => { await onEdit(id, changes); setNotice('Los detalles del recuerdo se guardaron.'); }} onClose={() => setEditing(null)} />}
-    {publication && <GalleryPublicationDialog status={publicationStatus} albums={albums.map(item => item.name)} onSubmit={onPublish ? async draft => { await onPublish(draft); setNotice('El recuerdo se guardó.'); } : undefined} onClose={() => setPublication(false)} />}
+    {publication && <GalleryPublicationDialog status={publicationStatus} albums={albums.map(item => item.name)} defaultAuthor={activePlayer === 'valeria' ? 'Val' : 'Ale'} onSubmit={onPublish ? async draft => { await onPublish(draft); setNotice('El recuerdo se guardó.'); } : undefined} onClose={() => setPublication(false)} />}
   </section>;
 }
